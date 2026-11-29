@@ -1,0 +1,27 @@
+<article class="warehouse">
+  <div class="warehouse-heading">
+    <div><h2>$name</h2>
+      <p class="capacity">Varastossa <strong>$balance</strong> /
+      $capacity yksikköä</p>
+    </div>
+    <span class="remaining">Vapaata tilaa $remaining</span>
+  </div>
+  <div class="actions">
+    <form method="post">
+      <input type="hidden" name="toiminto" value="lisaa">
+      <input type="hidden" name="nimi" value="$safe_name">
+      <label>Lisää määrä
+        <input type="number" name="maara" min="0.01" step="any" required>
+      </label>
+      <button type="submit">Lisää varastoon</button>
+    </form>
+    <form method="post">
+      <input type="hidden" name="toiminto" value="ota">
+      <input type="hidden" name="nimi" value="$safe_name">
+      <label>Poista määrä
+        <input type="number" name="maara" min="0.01" step="any" required>
+      </label>
+      <button class="secondary" type="submit">Poista varastosta</button>
+    </form>
+  </div>
+</article>

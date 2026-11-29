@@ -6,9 +6,18 @@ Run with ``python src/web.py`` and open http://localhost:8000.
 from html import escape
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from math import isfinite
+from pathlib import Path
+from string import Template
 from urllib.parse import parse_qs
 
 from varasto import Varasto
+
+SIVUPOHJA = Template(
+    (Path(__file__).parent / "index.html").read_text(encoding="utf-8")
+)
+RIVIPOHJA = Template(
+    (Path(__file__).parent / "warehouse.html").read_text(encoding="utf-8")
+)
 
 
 class VarastoSovellus:
@@ -73,112 +82,20 @@ def sivu(sovellus, viesti="", virhe=False):
 
     rivit = []
     for nimi, varasto in sovellus.varastot.items():
-        turvallinen_nimi = escape(nimi, quote=True)
         rivit.append(
-            f"""<article class="warehouse">
-  <div class="warehouse-heading">
-    <div><h2>{escape(nimi)}</h2>
-      <p class="capacity">Varastossa <strong>{varasto.saldo:g}</strong> /
-      {varasto.tilavuus:g} yksikköä</p>
-    </div>
-    <span class="remaining">Vapaata tilaa {varasto.paljonko_mahtuu():g}</span>
-  </div>
-  <div class="actions">
-    <form method="post">
-      <input type="hidden" name="toiminto" value="lisaa">
-      <input type="hidden" name="nimi" value="{turvallinen_nimi}">
-      <label>Lisää määrä
-        <input type="number" name="maara" min="0.01" step="any" required>
-      </label>
-      <button type="submit">Lisää varastoon</button>
-    </form>
-    <form method="post">
-      <input type="hidden" name="toiminto" value="ota">
-      <input type="hidden" name="nimi" value="{turvallinen_nimi}">
-      <label>Poista määrä
-        <input type="number" name="maara" min="0.01" step="any" required>
-      </label>
-      <button class="secondary" type="submit">Poista varastosta</button>
-    </form>
-  </div>
-</article>"""
+            RIVIPOHJA.substitute(
+                name=escape(nimi),
+                safe_name=escape(nimi, quote=True),
+                balance=f"{varasto.saldo:g}",
+                capacity=f"{varasto.tilavuus:g}",
+                remaining=f"{varasto.paljonko_mahtuu():g}",
+            )
         )
 
-    if not rivit:
-        rivit.append('<p class="empty">Varastoja ei ole vielä luotu.</p>')
-
-    return f"""<!doctype html>
-<html lang="fi">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Varastot</title>
-  <style>
-    :root {{ color-scheme: light; font-family: system-ui, sans-serif;
-      color: #182230; }}
-    * {{ box-sizing: border-box; }}
-    body {{ margin: 0; background: #f3f6f8; }}
-    header {{ padding: 2.5rem max(1.25rem, calc((100% - 900px) / 2));
-      color: white; background: #145b52; }}
-    header h1 {{ margin: 0 0 .4rem; }}
-    header p {{ margin: 0; color: #d6ece7; }}
-    main {{ width: min(900px, calc(100% - 2rem)); margin: 2rem auto; }}
-    section, .warehouse {{ padding: 1.25rem; border: 1px solid #dce3e8;
-      border-radius: 12px; background: white; }}
-    section {{ margin-bottom: 1.5rem; }}
-    h2 {{ margin: 0; font-size: 1.2rem; }}
-    form {{ display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }}
-    label {{ display: grid; gap: .35rem; font-size: .9rem; }}
-    input {{ width: 100%; min-width: 150px; padding: .65rem;
-      border: 1px solid #aebbc4; border-radius: 6px; font: inherit; }}
-    button {{ padding: .7rem 1rem; border: 0; border-radius: 6px;
-      color: white; background: #145b52; font: inherit; font-weight: 650;
-      cursor: pointer; }}
-    button:hover {{ background: #0d473f; }}
-    button.secondary {{ color: #145b52; background: #e6f1ef; }}
-    .warehouse {{ margin: 1rem 0; }}
-    .warehouse-heading {{ display: flex; justify-content: space-between;
-      align-items: center; gap: 1rem; margin-bottom: 1rem; }}
-    .capacity {{ margin: .35rem 0 0; color: #53616d; }}
-    .remaining {{ color: #53616d; white-space: nowrap; }}
-    .actions {{ display: flex; flex-wrap: wrap; gap: 1.5rem; }}
-    .actions form {{ flex: 1 1 320px; padding-top: 1rem;
-      border-top: 1px solid #edf0f2; }}
-    .success, .error, .empty {{ padding: .8rem 1rem;
-      border-radius: 8px; }}
-    .success {{ color: #145b52; background: #e6f1ef; }}
-    .error {{ color: #9d2828; background: #fff0ef; }}
-    .empty {{ color: #53616d; background: white; }}
-    @media (max-width: 520px) {{ .warehouse-heading {{ align-items: start;
-      flex-direction: column; }} .actions form {{ align-items: stretch; }}
-      .actions button {{ width: 100%; }} }}
-  </style>
-</head>
-<body>
-  <header><h1>Varastot</h1>
-    <p>Luo varastoja ja hallitse niiden sisältöä.</p></header>
-  <main>
-    {ilmoitus}
-    <section aria-labelledby="create-heading">
-      <h2 id="create-heading">Luo uusi varasto</h2>
-      <form method="post">
-        <input type="hidden" name="toiminto" value="luo">
-        <label>Varaston nimi
-          <input type="text" name="nimi" maxlength="100" required>
-        </label>
-        <label>Tilavuus
-          <input type="number" name="tilavuus" min="0.01" step="any" required>
-        </label>
-        <button type="submit">Luo varasto</button>
-      </form>
-    </section>
-    <section aria-labelledby="warehouses-heading">
-      <h2 id="warehouses-heading">Varastot ja niiden kapasiteetit</h2>
-      {''.join(rivit)}
-    </section>
-  </main>
-</body>
-</html>"""
+    varastot = "".join(rivit) or (
+        '<p class="empty">Varastoja ei ole vielä luotu.</p>'
+    )
+    return SIVUPOHJA.substitute(notification=ilmoitus, warehouses=varastot)
 
 
 def kasittele_lomake(sovellus, lomake):
